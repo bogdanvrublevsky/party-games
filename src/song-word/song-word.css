@@ -1,8 +1,13 @@
-body.game {
+[hidden] { display: none !important; }
+
+#screenGame {
   display: grid;
   grid-template-rows: auto 1fr auto;
   min-height: 100vh;
 }
+#screenGame[hidden], .screen[hidden] { display: none; }
+
+
 
 /* ---------- Верхняя панель ---------- */
 .topbar {
@@ -221,3 +226,109 @@ body.game {
 @keyframes pulse { 50% { transform: scale(1.15); } }
 @keyframes scored { 0% { border-color: var(--accent2); background: rgba(255, 210, 63, .35); } 100% { } }
 @keyframes rise { from { opacity: 1; transform: translate(-50%, 0); } to { opacity: 0; transform: translate(-50%, -40px); } }
+
+/* ---------- Цвета команд ---------- */
+:root { --team0: #4fa3ff; --team1: #ff6b4f; }
+
+/* ---------- Экраны выбора режима и правил ---------- */
+.center-screen {
+  min-height: 100vh;
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 7vh 24px 48px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 20px;
+  text-align: center;
+  position: relative;
+}
+.corner { position: absolute; top: 20px; left: 24px; }
+.link-btn { background: none; border: none; padding: 0; cursor: pointer; }
+.topbar-left { display: flex; gap: 20px; }
+.screen-title { font-size: clamp(32px, 5vw, 56px); margin: 0; }
+.screen-sub { color: var(--muted); font-size: 22px; margin: 0 0 12px; }
+
+.mode-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 24px;
+  width: 100%;
+}
+.mode-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 36px 28px;
+  border-radius: var(--radius);
+  background: rgba(255, 255, 255, .08);
+  border: 2px solid rgba(255, 255, 255, .15);
+  color: var(--text);
+  transition: transform .15s, border-color .15s;
+}
+.mode-tile:hover { transform: translateY(-4px); border-color: var(--accent2); }
+.mode-emoji { font-size: 60px; }
+.mode-name { font-size: 26px; font-weight: 800; }
+.mode-desc { color: var(--muted); font-size: 17px; }
+
+.rules-card {
+  width: 100%;
+  background: rgba(255, 255, 255, .06);
+  border-radius: var(--radius);
+  padding: 8px 28px;
+  text-align: left;
+}
+.rules { margin: 16px 0; padding-left: 1.4em; display: grid; gap: 12px; font-size: 19px; line-height: 1.45; }
+.rules b { color: var(--accent2); }
+
+.setup { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 14px; }
+.setup-title { margin: 8px 0 0; font-size: 22px; }
+.setup-players { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
+.chip {
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 8px 10px 8px 16px; border-radius: 999px;
+  background: rgba(255, 255, 255, .12); font-weight: 700; font-size: 18px;
+}
+.chip button { border: none; background: rgba(255,255,255,.2); color: var(--text); border-radius: 50%; width: 24px; height: 24px; padding: 0; font-size: 12px; }
+.setup-note { color: var(--muted); margin: 0; min-height: 1.2em; }
+
+.team-names { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; justify-content: center; }
+.team-input {
+  padding: 14px 18px; border-radius: 14px; font-size: 20px; font-weight: 700; width: 240px;
+  background: rgba(255, 255, 255, .08); color: var(--text); border: 3px solid;
+}
+.team-input.t0 { border-color: var(--team0); }
+.team-input.t1 { border-color: var(--team1); }
+.team-input::placeholder { color: var(--muted); }
+.vs { font-weight: 900; color: var(--muted); font-size: 22px; }
+.btn.big { padding: 20px 44px; font-size: 24px; margin-top: 8px; }
+
+/* ---------- Правило «5 слов» на карточке ---------- */
+.five-words { margin: 14px 0 0; color: #6e6390; font-size: 18px; font-weight: 600; }
+
+/* ---------- Командный режим ---------- */
+.turn-banner {
+  font-size: 26px; padding: 10px 28px; border-radius: 999px; color: #fff;
+  background: rgba(255,255,255,.1);
+}
+.turn-banner.t0 { background: var(--team0); }
+.turn-banner.t1 { background: var(--team1); }
+.btn.ok { background: var(--ok); }
+.btn.fail { background: var(--hard); color: #fff; }
+.btn.pulse { animation: pulse .6s ease-in-out infinite; }
+.player.team { cursor: default; font-size: 26px; padding: 14px 28px; }
+.player.team.t0 { border-color: var(--team0); }
+.player.team.t1 { border-color: var(--team1); }
+.player.team.t0 .score { background: var(--team0); }
+.player.team.t1 .score { background: var(--team1); }
+.player.team.active { box-shadow: 0 0 0 4px rgba(255,255,255,.5); }
+.player.team:active { transform: none; }
+body.mode-team .solo-only { display: none; }
+
+/* ---------- Правила поверх игры ---------- */
+.rules-dialog {
+  max-width: 760px; border: none; border-radius: var(--radius);
+  background: var(--bg2); color: var(--text); padding: 24px 32px;
+}
+.rules-dialog::backdrop { background: rgba(0,0,0,.6); }
+.rules-dialog h2 { margin-top: 0; }

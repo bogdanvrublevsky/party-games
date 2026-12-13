@@ -8,54 +8,125 @@
   <link rel="stylesheet" href="../../src/song-word/song-word.css" />
 </head>
 <body class="game">
-  <header class="topbar">
-    <a class="back" href="../../">← Игры</a>
 
-    <div class="lang-switch" role="group" aria-label="Язык следующей карточки">
-      <span class="label">Следующая карточка:</span>
-      <button class="lang" data-lang="ru">RU</button>
-      <button class="lang" data-lang="en">EN</button>
+  <!-- ===== Экран 1: выбор режима ===== -->
+  <section class="screen center-screen" id="screenMode">
+    <a class="back corner" href="../../">← Игры</a>
+    <h1 class="screen-title">🎤 Назови песню со словом</h1>
+    <p class="screen-sub">Как будете играть?</p>
+    <div class="mode-list">
+      <button class="mode-tile" data-mode="solo">
+        <span class="mode-emoji">🙋</span>
+        <span class="mode-name">Каждый сам за себя</span>
+        <span class="mode-desc">Кто первым споёт — тот и получает баллы</span>
+      </button>
+      <button class="mode-tile" data-mode="team">
+        <span class="mode-emoji">⚔️</span>
+        <span class="mode-name">Команда на команду</span>
+        <span class="mode-desc">Команды по очереди поют на одно слово, пока кто-то не собьётся</span>
+      </button>
+    </div>
+  </section>
+
+  <!-- ===== Экран 2: правила и настройка ===== -->
+  <section class="screen center-screen" id="screenRules" hidden>
+    <button class="back corner link-btn" id="rulesBack">← Режим</button>
+    <h1 class="screen-title" id="rulesTitle"></h1>
+
+    <div class="rules-card">
+      <ol class="rules" id="rulesList"></ol>
     </div>
 
-    <div class="timer-box">
-      <div class="timer" id="timer">0:30</div>
-      <button class="icon-btn" id="timerToggle" title="Пауза / продолжить">⏸</button>
-      <button class="icon-btn" id="timerRestart" title="Запустить заново">↻</button>
-    </div>
-  </header>
-
-  <main class="stage">
-    <section class="card" id="card">
-      <div class="card-meta">
-        <span class="badge" id="level"></span>
-        <span class="badge lang-badge" id="cardLang"></span>
-        <span class="counter" id="counter"></span>
-      </div>
-      <div class="word" id="word">Готовы?</div>
-      <p class="hint" id="hint">Добавьте игроков внизу и нажмите «Следующее слово»</p>
-
-      <div class="songs" id="songs" hidden>
-        <ol id="songList"></ol>
-      </div>
-    </section>
-
-    <div class="controls">
-      <button class="btn secondary" id="showSongs" disabled>Показать песни</button>
-      <button class="btn primary" id="next">Следующее слово →</button>
-    </div>
-  </main>
-
-  <footer class="players-bar">
-    <div class="players" id="players"></div>
-    <div class="players-tools">
-      <form id="addPlayer" class="add-player">
-        <input id="playerName" type="text" placeholder="Имя игрока" maxlength="20" autocomplete="off" />
+    <!-- Настройка: каждый сам -->
+    <div class="setup" id="setupSolo" hidden>
+      <h2 class="setup-title">Игроки</h2>
+      <div class="setup-players" id="setupPlayers"></div>
+      <form class="add-player" id="setupAddPlayer">
+        <input id="setupPlayerName" type="text" placeholder="Имя игрока" maxlength="20" autocomplete="off" />
         <button class="btn small" type="submit">+ Добавить</button>
       </form>
-      <button class="btn small ghost" id="undo" disabled title="Отменить последнее начисление">↶ Отменить</button>
-      <button class="btn small ghost" id="resetScores" title="Обнулить счёт">Сбросить счёт</button>
     </div>
-  </footer>
+
+    <!-- Настройка: команды -->
+    <div class="setup" id="setupTeam" hidden>
+      <h2 class="setup-title">Команды</h2>
+      <div class="team-names">
+        <input id="teamName0" class="team-input t0" type="text" maxlength="20" placeholder="Команда 1" autocomplete="off" />
+        <span class="vs">vs</span>
+        <input id="teamName1" class="team-input t1" type="text" maxlength="20" placeholder="Команда 2" autocomplete="off" />
+      </div>
+    </div>
+
+    <button class="btn primary big" id="startGame">Начать игру →</button>
+    <p class="setup-note" id="setupNote"></p>
+  </section>
+
+  <!-- ===== Экран 3: игра ===== -->
+  <section class="screen" id="screenGame" hidden>
+    <header class="topbar">
+      <div class="topbar-left">
+        <button class="back link-btn" id="gameBack">← Режим</button>
+        <button class="back link-btn" id="showRules">Правила</button>
+      </div>
+
+      <div class="lang-switch" role="group" aria-label="Язык следующей карточки">
+        <span class="label">Следующая карточка:</span>
+        <button class="lang" data-lang="ru">RU</button>
+        <button class="lang" data-lang="en">EN</button>
+      </div>
+
+      <div class="timer-box">
+        <div class="timer" id="timer">0:30</div>
+        <button class="icon-btn" id="timerToggle" title="Пауза / продолжить">⏸</button>
+        <button class="icon-btn" id="timerRestart" title="Запустить заново">↻</button>
+      </div>
+    </header>
+
+    <main class="stage">
+      <div class="turn-banner" id="turnBanner" hidden></div>
+
+      <section class="card" id="card">
+        <div class="card-meta">
+          <span class="badge" id="level"></span>
+          <span class="badge lang-badge" id="cardLang"></span>
+          <span class="counter" id="counter"></span>
+        </div>
+        <div class="word" id="word">Готовы?</div>
+        <p class="hint" id="hint">Нажмите «Следующее слово»</p>
+        <p class="five-words" id="fiveWords" hidden>Спойте минимум 5 слов подряд — одно из них должно быть это</p>
+
+        <div class="songs" id="songs" hidden>
+          <ol id="songList"></ol>
+        </div>
+      </section>
+
+      <div class="controls">
+        <button class="btn ok" id="teamSang" hidden>✔ Спели</button>
+        <button class="btn fail" id="teamFailed" hidden>✘ Не вспомнили</button>
+        <button class="btn secondary" id="showSongs" disabled>Показать песни</button>
+        <button class="btn primary" id="next">Следующее слово →</button>
+      </div>
+    </main>
+
+    <footer class="players-bar">
+      <div class="players" id="players"></div>
+      <div class="players-tools">
+        <form id="addPlayer" class="add-player solo-only">
+          <input id="playerName" type="text" placeholder="Имя игрока" maxlength="20" autocomplete="off" />
+          <button class="btn small" type="submit">+ Добавить</button>
+        </form>
+        <button class="btn small ghost" id="undo" disabled title="Отменить последнее действие">↶ Отменить</button>
+        <button class="btn small ghost" id="resetScores" title="Обнулить счёт">Сбросить счёт</button>
+      </div>
+    </footer>
+  </section>
+
+  <!-- Правила поверх игры -->
+  <dialog class="rules-dialog" id="rulesDialog">
+    <h2 id="dialogTitle"></h2>
+    <ol class="rules" id="dialogRules"></ol>
+    <form method="dialog"><button class="btn primary">Понятно</button></form>
+  </dialog>
 
   <script type="module" src="../../src/song-word/main.js"></script>
 </body>

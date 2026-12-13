@@ -1,38 +1,141 @@
 import { WORDS } from './words.js';
 
-const ROUND_SECONDS = 30;
+const SOLO_SECONDS = 30;
+const TEAM_SECONDS = 15;
 const LEVEL_NAMES = { 1: 'Лёгкое · 1 балл', 2: 'Среднее · 2 балла', 3: 'Сложное · 3 балла' };
-const STORAGE_KEY = 'party-games:song-word';
+const STORAGE_KEY = 'party-games:song-word:v2';
 
 const $ = (id) => document.getElementById(id);
 
-// ---------- Состояние ----------
-const state = {
-  lang: 'ru',
-  decks: {},        // перемешанные колоды по языкам
-  pos: { ru: 0, en: 0 },
-  current: null,    // { item, lang }
-  players: [],      // { id, name, score }
-  history: [],      // последние начисления, для «Отменить»
-  shown: 0,
+// ---------- Правила ----------
+const RULES = {
+  solo: {
+    title: 'Каждый сам за себя',
+    items: [
+      'Ведущий открывает слово на экране и следит за игрой.',
+      'Кто первым вспомнит песню с этим словом — сразу поёт. Нужно спеть <b>минимум 5 слов подряд</b>, и одно из них — слово с карточки. Можно в другой форме: «зимой» вместо «зима».',
+      'Ведущий решает, засчитать ли песню, и нажимает на имя игрока внизу экрана. Баллы зависят от слова: лёгкое — 1, среднее — 2, сложное — 3.',
+      'На одно слово могут ответить несколько игроков — каждый своей песней.',
+      'На слово 30 секунд. Никто не вспомнил — нажмите «Показать песни»: за каждой карточкой спрятаны три песни с этим словом.',
+      'Слова идут от лёгких к сложным. Язык (RU или EN) ведущий выбирает перед каждой карточкой.',
+    ],
+  },
+  team: {
+    title: 'Команда на команду',
+    items: [
+      'Играют две команды. Какая начнёт первой, решает случай.',
+      'Команда, чей ход, должна за <b>15 секунд</b> спеть песню со словом с карточки: <b>минимум 5 слов подряд</b>, одно из них — это слово. Можно в другой форме.',
+      'Спели — ход переходит к соперникам, и они поют <b>другую</b> песню на то же слово. Повторять песни нельзя.',
+      'Не вспомнили за 15 секунд — соперники получают баллы за слово: лёгкое — 1, среднее — 2, сложное — 3. Открывается новое слово, и ход снова переходит.',
+      'Ведущий решает, засчитать ли песню, и нажимает «Спели» или «Не вспомнили».',
+      'За каждой карточкой спрятаны три песни с этим словом — их можно открыть после раунда. Язык (RU или EN) выбирается перед каждой карточкой.',
+    ],
+  },
 };
 
-// ---------- Сохранение (имена и счёт переживут перезагрузку) ----------
+// ---------- Состояние ----------
+const state = {
+  mode: 'solo',
+  lang: 'ru',
+  decks: {},
+  pos: { ru: 0, en: 0 },
+  current: null,       // { item, lang }
+  shown: 0,
+  players: [],         // режим «каждый сам»: { id, name, score }
+  teams: [{ name: '', score: 0 }, { name: '', score: 0 }],
+  active: 0,           // чей ход в командном режиме
+  roundOver: true,     // командный режим: раунд по слову закончен
+  sungCount: 0,        // сколько песен спели на текущее слово
+  history: [],         // для «Отменить»
+};
+
+const teamName = (i) => state.teams[i].name || `Команда ${i + 1}`;
+
+// ---------- Сохранение ----------
 function save() {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify({ players: state.players, lang: state.lang }));
-  } catch { /* хранилище недоступно — ничего страшного */ }
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({
+      mode: state.mode, lang: state.lang, players: state.players,
+      teams: state.teams.map((t) => ({ name: t.name, score: t.score })),
+    }));
+  } catch { /* хранилище недоступно */ }
 }
 
 function load() {
   try {
-    const data = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
-    if (Array.isArray(data.players)) state.players = data.players;
-    if (data.lang === 'ru' || data.lang === 'en') state.lang = data.lang;
+    const d = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+    if (d.mode === 'solo' || d.mode === 'team') state.mode = d.mode;
+    if (d.lang === 'ru' || d.lang === 'en') state.lang = d.lang;
+    if (Array.isArray(d.players)) state.players = d.players;
+    if (Array.isArray(d.teams) && d.teams.length === 2) state.teams = d.teams;
   } catch { /* пусто */ }
 }
 
-// ---------- Колоды: сначала лёгкие, потом средние, потом сложные ----------
+// ---------- Экраны ----------
+function showScreen(id) {
+  for (const s of ['screenMode', 'screenRules', 'screenGame']) $(s).hidden = s !== id;
+}
+
+function fillRules(listEl, titleEl) {
+  const r = RULES[state.mode];
+  titleEl.textContent = r.title;
+  listEl.innerHTML = r.items.map((t) => `<li>${t}</li>`).join('');
+}
+
+function openRulesScreen() {
+  fillRules($('rulesList'), $('rulesTitle'));
+  $('setupSolo').hidden = state.mode !== 'solo';
+  $('setupTeam').hidden = state.mode !== 'team';
+  $('teamName0').value = state.teams[0].name;
+  $('teamName1').value = state.teams[1].name;
+  renderSetupPlayers();
+  showScreen('screenRules');
+}
+
+function renderSetupPlayers() {
+  const box = $('setupPlayers');
+  box.innerHTML = '';
+  for (const p of state.players) {
+    const chip = document.createElement('span');
+    chip.className = 'chip';
+    chip.textContent = p.name;
+    const x = document.createElement('button');
+    x.type = 'button';
+    x.textContent = '✕';
+    x.title = 'Убрать';
+    x.addEventListener('click', () => {
+      state.players = state.players.filter((q) => q.id !== p.id);
+      save();
+      renderSetupPlayers();
+    });
+    chip.append(x);
+    box.append(chip);
+  }
+  $('setupNote').textContent = state.mode === 'solo' && !state.players.length
+    ? 'Игроков можно добавить и во время игры' : '';
+}
+
+function startGame() {
+  if (state.mode === 'team') {
+    state.teams[0].name = $('teamName0').value.trim();
+    state.teams[1].name = $('teamName1').value.trim();
+    state.active = Math.random() < 0.5 ? 0 : 1;
+  }
+  state.current = null;
+  state.roundOver = true;
+  state.history = [];
+  save();
+
+  document.body.classList.toggle('mode-team', state.mode === 'team');
+  document.body.classList.toggle('mode-solo', state.mode === 'solo');
+  resetCardView();
+  stopTimer(state.mode === 'team' ? TEAM_SECONDS : SOLO_SECONDS);
+  renderScores();
+  renderTeamControls();
+  showScreen('screenGame');
+}
+
+// ---------- Колоды: лёгкие → средние → сложные ----------
 function shuffle(arr) {
   const a = [...arr];
   for (let i = a.length - 1; i > 0; i--) {
@@ -60,34 +163,52 @@ function nextCard() {
   const item = deck[state.pos[lang]++];
   state.current = { item, lang };
   state.shown++;
+  state.sungCount = 0;
+  state.roundOver = false;
+  state.history = state.history.filter((h) => h.kind === 'solo'); // в команде отмена — только в пределах слова
   renderCard();
+  if (state.mode === 'team') renderTeamControls();
   startTimer();
 }
 
 function showEmpty(lang) {
   stopTimer();
   state.current = null;
+  state.roundOver = true;
+  resetCardView();
   $('word').textContent = 'Слова закончились';
   $('hint').textContent = `Все карточки (${lang.toUpperCase()}) сыграны. Нажмите «Следующее слово», чтобы перемешать заново.`;
+  state.decks[lang] = null;
+  state.pos[lang] = 0;
+  renderTeamControls();
+}
+
+// ---------- Отрисовка карточки ----------
+function resetCardView() {
+  $('word').textContent = 'Готовы?';
+  $('hint').textContent = state.mode === 'team'
+    ? `Первой поёт команда «${teamName(state.active)}». Нажмите «Следующее слово»`
+    : 'Нажмите «Следующее слово»';
   $('level').textContent = '';
   $('level').className = 'badge';
   $('cardLang').textContent = '';
+  $('counter').textContent = '';
+  $('fiveWords').hidden = true;
   $('songs').hidden = true;
   $('showSongs').disabled = true;
-  state.decks[lang] = null;
-  state.pos[lang] = 0;
+  $('showSongs').textContent = 'Показать песни';
 }
 
-// ---------- Отрисовка ----------
 function renderCard() {
   const { item, lang } = state.current;
   const card = $('card');
   card.classList.remove('flip');
-  void card.offsetWidth; // перезапуск анимации
+  void card.offsetWidth;
   card.classList.add('flip');
 
   $('word').textContent = item.w;
   $('hint').textContent = '';
+  $('fiveWords').hidden = false;
   $('level').textContent = LEVEL_NAMES[item.lvl];
   $('level').className = `badge lvl${item.lvl}`;
   $('cardLang').textContent = lang.toUpperCase();
@@ -119,92 +240,173 @@ function renderLang() {
   document.querySelectorAll('.lang').forEach((b) => b.classList.toggle('active', b.dataset.lang === state.lang));
 }
 
-function renderPlayers(scoredId) {
+// ---------- Счёт ----------
+function renderScores(flashId, flashPoints) {
   const box = $('players');
   box.innerHTML = '';
-  for (const p of state.players) {
+
+  const entries = state.mode === 'team'
+    ? state.teams.map((t, i) => ({ id: `t${i}`, name: teamName(i), score: t.score, cls: `team t${i}${i === state.active && !state.roundOver ? ' active' : ''}` }))
+    : state.players.map((p) => ({ id: String(p.id), name: p.name, score: p.score, cls: '' }));
+
+  for (const e of entries) {
     const btn = document.createElement('button');
-    btn.className = 'player';
-    btn.title = 'Нажмите, чтобы начислить баллы за текущую карточку';
-    btn.dataset.id = p.id;
+    btn.className = `player ${e.cls}`;
+    btn.dataset.id = e.id;
+    btn.title = state.mode === 'solo' ? 'Нажмите, чтобы начислить баллы за текущее слово' : '';
 
     const name = document.createElement('span');
-    name.textContent = p.name;
+    name.textContent = e.name;
     const score = document.createElement('span');
     score.className = 'score';
-    score.textContent = p.score;
+    score.textContent = e.score;
+    btn.append(name, score);
 
-    const remove = document.createElement('button');
-    remove.className = 'remove';
-    remove.type = 'button';
-    remove.title = 'Убрать игрока';
-    remove.textContent = '✕';
-    remove.dataset.remove = p.id;
+    if (state.mode === 'solo') {
+      const remove = document.createElement('button');
+      remove.className = 'remove';
+      remove.type = 'button';
+      remove.title = 'Убрать игрока';
+      remove.textContent = '✕';
+      remove.dataset.remove = e.id;
+      btn.append(remove);
+    }
 
-    btn.append(name, score, remove);
-    box.append(btn);
-
-    if (p.id === scoredId) {
+    if (e.id === flashId) {
       btn.classList.add('scored');
       const plus = document.createElement('span');
       plus.className = 'plus';
-      plus.textContent = `+${state.history.at(-1)?.points ?? ''}`;
+      plus.textContent = `+${flashPoints}`;
       btn.append(plus);
     }
+    box.append(btn);
   }
   $('undo').disabled = state.history.length === 0;
 }
 
-// ---------- Игроки и очки ----------
+// ----- Каждый сам -----
 function addPlayer(name) {
   name = name.trim();
   if (!name) return;
   state.players.push({ id: Date.now() + Math.random(), name, score: 0 });
   save();
-  renderPlayers();
 }
 
 function removePlayer(id) {
-  const p = state.players.find((x) => x.id === id);
+  const p = state.players.find((x) => String(x.id) === id);
   if (!p || !confirm(`Убрать игрока «${p.name}»?`)) return;
-  state.players = state.players.filter((x) => x.id !== id);
-  state.history = state.history.filter((h) => h.id !== id);
+  state.players = state.players.filter((x) => x !== p);
+  state.history = state.history.filter((h) => String(h.id) !== id);
   save();
-  renderPlayers();
+  renderScores();
 }
 
-function award(id) {
-  if (!state.current) return; // карточка ещё не открыта
-  const p = state.players.find((x) => x.id === id);
+function awardSolo(id) {
+  if (!state.current) return;
+  const p = state.players.find((x) => String(x.id) === id);
   if (!p) return;
   const points = state.current.item.lvl;
   p.score += points;
-  state.history.push({ id, points });
+  state.history.push({ kind: 'solo', id: p.id, points });
   save();
-  renderPlayers(id);
+  renderScores(id, points);
 }
 
+// ----- Команды -----
+function snapshotTeam() {
+  return {
+    kind: 'team',
+    scores: state.teams.map((t) => t.score),
+    active: state.active,
+    roundOver: state.roundOver,
+    sungCount: state.sungCount,
+  };
+}
+
+function renderTeamControls() {
+  const team = state.mode === 'team';
+  const playing = team && state.current && !state.roundOver;
+  $('teamSang').hidden = !team;
+  $('teamFailed').hidden = !team;
+  $('teamSang').disabled = !playing;
+  $('teamFailed').disabled = !playing;
+
+  const banner = $('turnBanner');
+  banner.hidden = !team;
+  if (team) {
+    banner.className = `turn-banner t${state.active}`;
+    if (!state.current) {
+      banner.innerHTML = `Первой поёт: <b>${escapeHtml(teamName(state.active))}</b>`;
+    } else if (state.roundOver) {
+      banner.innerHTML = `Следующее слово начинает: <b>${escapeHtml(teamName(state.active))}</b>`;
+    } else {
+      const extra = state.sungCount ? ` · песен на это слово: ${state.sungCount}` : '';
+      banner.innerHTML = `Поёт: <b>${escapeHtml(teamName(state.active))}</b>${extra}`;
+    }
+  }
+  renderScores();
+}
+
+function teamSang() {
+  if (state.mode !== 'team' || !state.current || state.roundOver) return;
+  state.history.push(snapshotTeam());
+  state.sungCount++;
+  state.active = 1 - state.active;
+  renderTeamControls();
+  startTimer();
+}
+
+function teamFailed() {
+  if (state.mode !== 'team' || !state.current || state.roundOver) return;
+  state.history.push(snapshotTeam());
+  const winner = 1 - state.active;
+  const points = state.current.item.lvl;
+  state.teams[winner].score += points;
+  state.roundOver = true;
+  state.active = winner; // ход переходит к соперникам
+  stopTimer();
+  save();
+  renderTeamControls();
+  renderScores(`t${winner}`, points);
+  $('hint').textContent = `Команда «${teamName(1 - winner)}» не вспомнила песню — +${points} команде «${teamName(winner)}»`;
+}
+
+// ----- Отмена и сброс -----
 function undo() {
   const last = state.history.pop();
   if (!last) return;
-  const p = state.players.find((x) => x.id === last.id);
-  if (p) p.score -= last.points;
+  if (last.kind === 'solo') {
+    const p = state.players.find((x) => x.id === last.id);
+    if (p) p.score -= last.points;
+    save();
+    renderScores();
+    return;
+  }
+  last.scores.forEach((s, i) => (state.teams[i].score = s));
+  state.active = last.active;
+  state.roundOver = last.roundOver;
+  state.sungCount = last.sungCount;
+  $('hint').textContent = '';
   save();
-  renderPlayers();
+  renderTeamControls();
+  if (!state.roundOver) startTimer();
 }
 
 function resetScores() {
-  if (!confirm('Обнулить счёт всех игроков?')) return;
+  if (!confirm('Обнулить счёт?')) return;
   state.players.forEach((p) => (p.score = 0));
+  state.teams.forEach((t) => (t.score = 0));
   state.history = [];
   save();
-  renderPlayers();
+  renderScores();
 }
 
 // ---------- Таймер ----------
 let timerId = null;
-let left = ROUND_SECONDS;
+let left = SOLO_SECONDS;
 let running = false;
+
+const roundSeconds = () => (state.mode === 'team' ? TEAM_SECONDS : SOLO_SECONDS);
 
 function renderTimer() {
   const t = $('timer');
@@ -212,46 +414,50 @@ function renderTimer() {
   t.classList.toggle('low', left > 0 && left <= 5);
   t.classList.toggle('done', left === 0);
   $('timerToggle').textContent = running ? '⏸' : '▶';
-  $('timerToggle').disabled = left === 0;
+  $('timerToggle').disabled = left === 0 || !state.current;
 }
 
 function tick() {
   left--;
   if (left <= 0) {
     left = 0;
-    stopTimer();
+    clearInterval(timerId);
+    running = false;
     beep();
+    if (state.mode === 'team' && !state.roundOver) $('teamFailed').classList.add('pulse');
   }
   renderTimer();
 }
 
 function startTimer() {
-  stopTimer();
-  left = ROUND_SECONDS;
+  clearInterval(timerId);
+  $('teamFailed').classList.remove('pulse');
+  left = roundSeconds();
   running = true;
   timerId = setInterval(tick, 1000);
   renderTimer();
 }
 
-function stopTimer() {
+function stopTimer(resetTo) {
   clearInterval(timerId);
-  timerId = null;
   running = false;
+  $('teamFailed').classList.remove('pulse');
+  if (resetTo) left = resetTo;
   renderTimer();
 }
 
 function toggleTimer() {
   if (left === 0) return;
   if (running) {
-    stopTimer();
+    clearInterval(timerId);
+    running = false;
   } else {
     running = true;
     timerId = setInterval(tick, 1000);
-    renderTimer();
   }
+  renderTimer();
 }
 
-// Звук окончания — генерируется в браузере, без аудиофайлов
 let audioCtx = null;
 function beep() {
   try {
@@ -271,15 +477,49 @@ function beep() {
   } catch { /* звук недоступен */ }
 }
 
-// ---------- События ----------
-$('next').addEventListener('click', () => {
-  // первый клик пользователя «будит» звук в браузере
+function wakeAudio() {
   try { audioCtx ??= new (window.AudioContext || window.webkitAudioContext)(); audioCtx.resume(); } catch {}
-  nextCard();
+}
+
+const escapeHtml = (s) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+// ---------- События ----------
+document.querySelectorAll('.mode-tile').forEach((b) =>
+  b.addEventListener('click', () => {
+    state.mode = b.dataset.mode;
+    save();
+    openRulesScreen();
+  }),
+);
+
+$('rulesBack').addEventListener('click', () => showScreen('screenMode'));
+$('gameBack').addEventListener('click', () => {
+  stopTimer();
+  showScreen('screenMode');
 });
+$('startGame').addEventListener('click', () => { wakeAudio(); startGame(); });
+
+$('setupAddPlayer').addEventListener('submit', (e) => {
+  e.preventDefault();
+  addPlayer($('setupPlayerName').value);
+  $('setupPlayerName').value = '';
+  $('setupPlayerName').focus();
+  renderSetupPlayers();
+});
+
+$('showRules').addEventListener('click', () => {
+  fillRules($('dialogRules'), $('dialogTitle'));
+  $('rulesDialog').showModal();
+});
+
+$('next').addEventListener('click', () => { wakeAudio(); nextCard(); });
 $('showSongs').addEventListener('click', toggleSongs);
+$('teamSang').addEventListener('click', teamSang);
+$('teamFailed').addEventListener('click', teamFailed);
 $('timerToggle').addEventListener('click', toggleTimer);
-$('timerRestart').addEventListener('click', () => { if (state.current) startTimer(); });
+$('timerRestart').addEventListener('click', () => {
+  if (state.current && !(state.mode === 'team' && state.roundOver)) startTimer();
+});
 $('undo').addEventListener('click', undo);
 $('resetScores').addEventListener('click', resetScores);
 
@@ -296,30 +536,33 @@ $('addPlayer').addEventListener('submit', (e) => {
   addPlayer($('playerName').value);
   $('playerName').value = '';
   $('playerName').focus();
+  renderScores();
 });
 
 $('players').addEventListener('click', (e) => {
+  if (state.mode !== 'solo') return;
   const rm = e.target.closest('[data-remove]');
   if (rm) {
     e.stopPropagation();
-    removePlayer(Number(rm.dataset.remove));
+    removePlayer(rm.dataset.remove);
     return;
   }
   const btn = e.target.closest('.player');
-  if (btn) award(Number(btn.dataset.id));
+  if (btn) awardSolo(btn.dataset.id);
 });
 
-// Горячие клавиши для ведущего (когда не печатаем имя)
+// Горячие клавиши ведущего (на экране игры, когда не печатаем)
 document.addEventListener('keydown', (e) => {
-  if (e.target.tagName === 'INPUT') return;
+  if ($('screenGame').hidden || e.target.tagName === 'INPUT' || $('rulesDialog').open) return;
+  const k = e.key.toLowerCase();
   if (e.key === 'ArrowRight' || e.key === 'Enter') { e.preventDefault(); $('next').click(); }
   else if (e.key === ' ') { e.preventDefault(); toggleSongs(); }
-  else if (e.key.toLowerCase() === 'r' || e.key.toLowerCase() === 'к') { if (state.current) startTimer(); }
+  else if (k === 'r' || k === 'к') $('timerRestart').click();
+  else if (state.mode === 'team' && (k === 'y' || k === 'н')) teamSang();
+  else if (state.mode === 'team' && (k === 'n' || k === 'т')) teamFailed();
 });
 
 // ---------- Старт ----------
 load();
 renderLang();
-renderPlayers();
-renderTimer();
-$('timerToggle').disabled = true;
+showScreen('screenMode');
