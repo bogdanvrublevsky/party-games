@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Назови песню со словом — Party Games</title>
+  <link rel="stylesheet" href="../../src/style.css" />
+  <link rel="stylesheet" href="../../src/song-word/song-word.css" />
+</head>
+<body class="game">
+  <header class="topbar">
+    <a class="back" href="../../">← Игры</a>
+
+    <div class="lang-switch" role="group" aria-label="Язык следующей карточки">
+      <span class="label">Следующая карточка:</span>
+      <button class="lang" data-lang="ru">RU</button>
+      <button class="lang" data-lang="en">EN</button>
+    </div>
+
+    <div class="timer-box">
+      <div class="timer" id="timer">0:30</div>
+      <button class="icon-btn" id="timerToggle" title="Пауза / продолжить">⏸</button>
+      <button class="icon-btn" id="timerRestart" title="Запустить заново">↻</button>
+    </div>
+  </header>
+
+  <main class="stage">
+    <section class="card" id="card">
+      <div class="card-meta">
+        <span class="badge" id="level"></span>
+        <span class="badge lang-badge" id="cardLang"></span>
+        <span class="counter" id="counter"></span>
+      </div>
+      <div class="word" id="word">Готовы?</div>
+      <p class="hint" id="hint">Добавьте игроков внизу и нажмите «Следующее слово»</p>
+
+      <div class="songs" id="songs" hidden>
+        <ol id="songList"></ol>
+      </div>
+    </section>
+
+    <div class="controls">
+      <button class="btn secondary" id="showSongs" disabled>Показать песни</button>
+      <button class="btn primary" id="next">Следующее слово →</button>
+    </div>
+  </main>
+
+  <footer class="players-bar">
+    <div class="players" id="players"></div>
+    <div class="players-tools">
+      <form id="addPlayer" class="add-player">
+        <input id="playerName" type="text" placeholder="Имя игрока" maxlength="20" autocomplete="off" />
+        <button class="btn small" type="submit">+ Добавить</button>
+      </form>
+      <button class="btn small ghost" id="undo" disabled title="Отменить последнее начисление">↶ Отменить</button>
+      <button class="btn small ghost" id="resetScores" title="Обнулить счёт">Сбросить счёт</button>
+    </div>
+  </footer>
+
+  <script type="module" src="../../src/song-word/main.js"></script>
+</body>
+</html>

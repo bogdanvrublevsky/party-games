@@ -1,0 +1,223 @@
+body.game {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  min-height: 100vh;
+}
+
+/* ---------- Верхняя панель ---------- */
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px 28px;
+  flex-wrap: wrap;
+}
+
+.back { color: var(--muted); text-decoration: none; font-size: 18px; }
+.back:hover { color: var(--text); }
+
+.lang-switch { display: flex; align-items: center; gap: 8px; }
+.lang-switch .label { color: var(--muted); margin-right: 4px; }
+.lang {
+  padding: 8px 18px;
+  border-radius: 999px;
+  border: 2px solid rgba(255, 255, 255, .3);
+  background: transparent;
+  color: var(--text);
+  font-weight: 700;
+  font-size: 18px;
+}
+.lang.active { background: var(--accent); border-color: var(--accent); }
+
+.timer-box { display: flex; align-items: center; gap: 10px; }
+.timer {
+  font-size: 44px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  min-width: 3.2ch;
+  text-align: right;
+}
+.timer.low { color: var(--accent2); }
+.timer.done { color: var(--hard); animation: pulse .6s ease-in-out 3; }
+.icon-btn {
+  width: 48px; height: 48px;
+  border-radius: 50%;
+  border: none;
+  background: rgba(255, 255, 255, .12);
+  color: var(--text);
+  font-size: 22px;
+}
+.icon-btn:hover:not(:disabled) { background: rgba(255, 255, 255, .25); }
+
+/* ---------- Карточка ---------- */
+.stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 28px;
+  padding: 12px 28px 28px;
+}
+
+.card {
+  width: min(1000px, 100%);
+  min-height: 46vh;
+  background: var(--card);
+  color: #1a1033;
+  border-radius: 32px;
+  padding: 28px 40px 36px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  box-shadow: 0 30px 80px rgba(0, 0, 0, .45);
+  position: relative;
+}
+.card.flip { animation: flip .35s ease-out; }
+
+.card-meta {
+  position: absolute;
+  top: 22px; left: 28px; right: 28px;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.badge {
+  padding: 6px 14px;
+  border-radius: 999px;
+  font-weight: 700;
+  font-size: 16px;
+  color: #fff;
+}
+.badge:empty { display: none; }
+.badge.lvl1 { background: var(--easy); }
+.badge.lvl2 { background: var(--medium); }
+.badge.lvl3 { background: var(--hard); }
+.lang-badge { background: #1a1033; }
+.counter { margin-left: auto; color: #8b80a8; font-weight: 600; }
+
+.word {
+  font-size: clamp(64px, 12vw, 160px);
+  font-weight: 900;
+  line-height: 1.05;
+  letter-spacing: -.02em;
+  word-break: break-word;
+}
+
+.hint { color: #8b80a8; font-size: 20px; margin: 12px 0 0; }
+.hint:empty { display: none; }
+
+.songs {
+  margin-top: 24px;
+  width: 100%;
+  border-top: 2px dashed #e2dcf3;
+  padding-top: 18px;
+}
+.songs ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 8px;
+  font-size: 22px;
+}
+.songs li b { font-weight: 800; }
+.songs li span { color: #6e6390; }
+
+.controls { display: flex; gap: 16px; flex-wrap: wrap; justify-content: center; }
+
+.btn {
+  border: none;
+  border-radius: 16px;
+  padding: 18px 32px;
+  font-size: 22px;
+  font-weight: 800;
+  color: #1a1033;
+}
+.btn.primary { background: var(--accent2); }
+.btn.secondary { background: #fff; }
+.btn.small { padding: 10px 18px; font-size: 16px; border-radius: 12px; background: #fff; }
+.btn.ghost { background: transparent; color: var(--muted); border: 2px solid rgba(255, 255, 255, .25); }
+.btn:hover:not(:disabled) { filter: brightness(1.08); }
+
+/* ---------- Игроки ---------- */
+.players-bar {
+  background: rgba(0, 0, 0, .3);
+  padding: 18px 28px 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.players { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; }
+.players:empty::before { content: 'Пока нет игроков'; color: var(--muted); }
+
+.player {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 22px;
+  border-radius: 16px;
+  border: 2px solid rgba(255, 255, 255, .2);
+  background: rgba(255, 255, 255, .08);
+  color: var(--text);
+  font-size: 22px;
+  font-weight: 700;
+  transition: transform .1s, border-color .15s;
+}
+.player:hover { border-color: var(--accent2); }
+.player:active { transform: scale(.96); }
+.player .score {
+  background: var(--accent);
+  border-radius: 10px;
+  padding: 2px 12px;
+  min-width: 2ch;
+  font-variant-numeric: tabular-nums;
+}
+.player.scored { animation: scored .6s ease-out; }
+.player .remove {
+  position: absolute;
+  top: -10px; right: -10px;
+  width: 24px; height: 24px;
+  border-radius: 50%;
+  border: none;
+  background: #fff;
+  color: #1a1033;
+  font-size: 14px;
+  line-height: 24px;
+  padding: 0;
+  display: none;
+}
+.player:hover .remove { display: block; }
+
+.plus {
+  position: absolute;
+  left: 50%; top: -6px;
+  transform: translateX(-50%);
+  color: var(--accent2);
+  font-weight: 900;
+  font-size: 26px;
+  pointer-events: none;
+  animation: rise .9s ease-out forwards;
+}
+
+.players-tools { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+.add-player { display: flex; gap: 8px; }
+.add-player input {
+  padding: 10px 14px;
+  border-radius: 12px;
+  border: 2px solid rgba(255, 255, 255, .25);
+  background: rgba(255, 255, 255, .08);
+  color: var(--text);
+  font-size: 16px;
+  width: 200px;
+}
+.add-player input::placeholder { color: var(--muted); }
+
+@keyframes flip { from { transform: rotateX(70deg); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes pulse { 50% { transform: scale(1.15); } }
+@keyframes scored { 0% { border-color: var(--accent2); background: rgba(255, 210, 63, .35); } 100% { } }
+@keyframes rise { from { opacity: 1; transform: translate(-50%, 0); } to { opacity: 0; transform: translate(-50%, -40px); } }
